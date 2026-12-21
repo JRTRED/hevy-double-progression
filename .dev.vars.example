@@ -1,0 +1,4 @@
+# Copy to .dev.vars for local `wrangler dev`. Never commit .dev.vars.
+HEVY_API_KEY="your-hevy-api-key"
+HEVY_WEBHOOK_TOKEN="a-long-random-string"
+# HEVY_CLIENT_SECRET="optional-only-if-you-verify-hmac-signatures"
