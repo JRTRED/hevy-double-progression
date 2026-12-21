@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hevy-webhook",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-01-01",
+  "observability": { "enabled": true },
+
+  // Non-secret settings. Secrets are NOT stored here; see README ("Secrets").
+  "vars": {
+    "WEIGHT_UNIT": "lbs",
+    "TIMEZONE": "America/New_York",
+    "DRY_RUN": "true"
+  },
+
+  // Optional but recommended: remembers which workouts were handled so missed ones can be caught up.
+  // Create it with:  npx wrangler kv namespace create STATE   and paste the returned id below.
+  "kv_namespaces": [
+    { "binding": "STATE", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" }
+  ]
+}
