@@ -5,6 +5,10 @@
   "compatibility_date": "2025-01-01",
   "observability": { "enabled": true },
 
+  // Backup poll once a day (06:00 UTC = 1 AM US Eastern in winter): catches workouts Hevy never sent a
+  // webhook for (e.g. saved from a watch). Needs the STATE KV binding below. Cron times are always UTC.
+  "triggers": { "crons": ["0 6 * * *"] },
+
   // Non-secret settings. Secrets are NOT stored here; see README ("Secrets").
   "vars": {
     "WEIGHT_UNIT": "lbs",

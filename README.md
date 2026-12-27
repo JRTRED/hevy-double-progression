@@ -1,4 +1,4 @@
-# hevy-double-progression
+# hevy-webhook
 
 A Cloudflare Worker that automates **double progression** for your [Hevy](https://www.hevyapp.com/) routines.
 
@@ -55,6 +55,7 @@ Decreases read `DOWN`. Only text starting with `[AutoProg]` (and the two lines u
 - **Instant acknowledgement.** Replies `200` right away (Hevy wants it within 5 seconds) and does the work after.
 - **Duplicate-safe.** A workout that already has an `[AutoProg]` note is skipped, so re-delivered webhooks can't raise the weight twice.
 - **Catch-up (optional, needs KV).** If a run fails or a webhook never arrives, the next workout first processes everything since the last successful run, oldest first, then the new workout. Failures hold the starting point back so they are retried.
+- **Daily backup poll (needs KV).** Hevy may not send a webhook for every workout (for example, ones saved from a watch). Once a day a cron trigger checks Hevy for saved workouts that were never handled and runs the same catch-up on them. Cron triggers are free (5 per account on the Workers Free plan). The schedule is in `wrangler.jsonc` (`0 6 * * *`, UTC); change it there, or in the dashboard under the Worker's Triggers settings.
 - **Dry run.** With `DRY_RUN=true` it logs exactly what it would write and changes nothing in Hevy or KV.
 - **Manual run link.** `GET /run?key=TOKEN` processes your latest workout and prints a readable log. Add `&workoutId=ID` for a specific one.
 
@@ -163,6 +164,7 @@ Runs on Cloudflare's free tier: Workers includes 100,000 requests per day, and W
 
 ## Known limitations
 
+- **Free-plan request cap.** Workers Free allows 50 outbound requests (Hevy calls and KV operations) per run. Normal use (one or two workouts) is far below that. A large backlog may take more than one run; unfinished workouts keep the watermark back and resume on the next run.
 - **No alerts.** A failure after the `200` reply shows up only in the logs; the next webhook retries it (with catch-up enabled).
 - **Lighter than target.** An increase needs you to lift at least the routine's target weight. A decrease is calculated from the routine's target weight, not the weight you actually lifted, so a decrease after lifting below target can land above what you lifted.
 - **Routines are overwritten whole.** Hevy's update endpoint replaces the entire exercise list.

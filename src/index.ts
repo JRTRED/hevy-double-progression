@@ -159,6 +159,13 @@ export default {
 
     return Response.json({ success: true, workoutId: payload.workoutId }, { status: 200 });
   },
+
+  // Backup for webhooks Hevy never sends (e.g. workouts saved from a watch). Runs on the daily cron trigger.
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      pollForNewWorkouts(env).catch((err) => console.error("poll failed:", String(err)))
+    );
+  },
 };
 
 /* ------------------------------ auth ----------------------------------- */
@@ -576,6 +583,47 @@ export async function processWithCatchUp(env: Env, workoutId: string, out: strin
   if (failedStarts.length) {
     throw new Error(`${failedStarts.length} workout(s) failed; they will be retried on the next webhook`);
   }
+}
+
+const POLL_SETTLE_MS = 2 * 60 * 1000; // give a real webhook two minutes to arrive before the poll steps in
+
+/**
+ * Backup poll: finds the newest saved workout that was never handled and runs the normal catch-up on it,
+ * which also handles any older unfinished ones. Needs the STATE KV binding to know what is "handled".
+ */
+export async function pollForNewWorkouts(env: Env, out: string[] = []): Promise<void> {
+  const log = (m: string) => {
+    console.log(m);
+    out.push(m);
+  };
+  if (!env.STATE) {
+    log("Backup polling needs the STATE KV binding; skipping");
+    return;
+  }
+
+  const stored = (await env.STATE.get("watermark")) ?? (await env.STATE.get("since"));
+  if (!stored) {
+    // Nothing has run yet: start from now so existing history is never touched.
+    if (env.DRY_RUN !== "true") await env.STATE.put("watermark", new Date().toISOString());
+    log("No watermark yet; starting from now");
+    return;
+  }
+  const watermark = Date.parse(stored);
+
+  const data = await hevy<{ workouts?: HevyWorkout[] }>(env, "/workouts?page=1&pageSize=10");
+  const settled = Date.now() - POLL_SETTLE_MS;
+  let newest: HevyWorkout | null = null;
+  for (const w of data.workouts ?? []) {
+    const start = Date.parse(w.start_time);
+    if (start <= watermark) continue;
+    if (Date.parse(w.end_time) > settled) continue; // too fresh: the webhook gets the first chance
+    if (await isDone(env, w.id)) continue;
+    if (!newest || start > Date.parse(newest.start_time)) newest = w;
+  }
+  if (!newest) return;
+
+  log(`Poll found unhandled workout ${newest.id}`);
+  await processWithCatchUp(env, newest.id, out);
 }
 
 export async function processWorkout(env: Env, workoutId: string, out: string[] = []): Promise<void> {
