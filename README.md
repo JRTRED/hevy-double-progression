@@ -1,4 +1,4 @@
-# hevy-webhook
+# hevy-double-progression
 
 A Cloudflare Worker that automates **double progression** for your [Hevy](https://www.hevyapp.com/) routines.
 
